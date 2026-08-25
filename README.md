@@ -1,3 +1,111 @@
+# 🌌 Nébula — connected notes
+
+Markdown note editor with **full-text search**, **bidirectional links**, and an animated **connection graph** — with the search engine and the graph's physical simulation written from scratch, without ready-made libraries.
+
+It's not another to-do list clone. It's a day-to-day app (anyone understands "connected notes" in 5 seconds) with real technical depth underneath: an inverted index with TF-IDF ranking, and a force simulation (repulsion + springs + gravity) running in the browser.
+
+![Nébula layered architecture](docs/architecture.svg)
+
+## Features
+
+- **Custom full-text search** — inverted index with TF-IDF scoring (it's not `Array.filter`); supports prefixes, is case/accent insensitive, and has incremental re-indexing.
+- **Bidirectional links** — type `[[Note name]]` anywhere; if the note doesn't exist, a click creates it on the fly. Backlinks are calculated automatically.
+- **Interactive connection graph** — layout calculated by a force simulation (Coulomb + Hooke + central gravity) written from scratch, animated frame by frame, with draggable nodes.
+- **Command palette** (`Ctrl/Cmd+K`) — search notes and execute commands (new note, open graph, toggle theme, export backup) in one place, navigable by keyboard.
+- **Local persistence** — everything saved in IndexedDB, behind a repository pattern; works 100% offline, no backend.
+- **Autosave with debounce** and status indicator ("Saving...", "Saved").
+- **Light/dark theme**, with no flash on page reload.
+- **Backup export/import** in `.json`.
+- **Responsive** — sidebar turns into a drawer on small screens, editor stacks source/preview.
+- Runs with interlinked sample data on first use — no empty screens.
+
+## Running locally
+
+Requires Node.js 20+.
+
+```bash
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. No additional configuration, API key or backend is required — everything runs in the browser.
+
+## Tests
+
+```bash
+npm run test        # watch mode
+npm run test:run    # single run (what CI runs)
+```
+
+64 tests cover the `core/` layer and the `state/notesReducer` — pure TypeScript, no DOM. Another 7 test `isValidNote` (the guard used in backup import). And 6 test `useDebouncedCallback` with fake timers in jsdom: it's the hook behind autosave, and it has already hidden two real bugs (see below), so it earned the only hook test in the project — 71 in total. There are **no** full React component tests yet; see [Next steps](#next-steps).
+
+## Architecture
+
+The core (`src/core/`) doesn't import anything from React. Each layer only depends on the layer below — the interface is never imported by the core, the core is never imported by persistence.
+
+```
+src/
+├── core/                    # Pure TypeScript, testable without DOM
+│   ├── search/               InvertedIndex (TF-IDF) + tokenizer
+│   ├── links/                 linkParser ([[wiki links]]) + graphBuilder
+│   ├── graph/                 ForceSimulation (graph physics)
+│   └── storage/               NoteRepository (interface) + IndexedDB / in-memory
+├── state/                   # Bridge between core and React
+│   ├── notesReducer.ts        pure reducer, tested without any repository
+│   └── NotesContext.tsx       links reducer + repository + search index
+├── hooks/                    useDebouncedCallback, useKeyboardShortcut, useTheme...
+├── components/                Sidebar, Editor, CommandPalette, GraphView...
+└── utils/                     markdown.ts (renderer), seedData.ts, id.ts
+```
+
+## Technical decisions
+
+A summary of why each non-obvious piece exists — the goal was functional complexity, not decorative complexity.
+
+- **TF-IDF from scratch, not a search lib.** An inverted index is the right data structure for this problem (search by term is `O(documents containing the term)`, not `O(total notes)`), and implementing it leaves the ranking logic (normalized frequency × inverse document frequency) completely transparent and testable.
+- **Force simulation from scratch, in the spirit of d3-force.** Repulsion is `O(n²)` per frame — perfectly acceptable for the hundreds of notes a personal app has. A much larger graph would require spatial partitioning (quadtree / Barnes-Hut, the same technique d3-force uses underneath) — left documented as the obvious next step, rather than prematurely optimized.
+- **Repository pattern for persistence.** `NoteRepository` is an interface; `IndexedDBNoteRepository` is the real implementation, `InMemoryNoteRepository` is used in tests. Swapping the persistence strategy (e.g., a REST backend in the future) means writing a new class, without touching anything else.
+- **`key={note.id}` on `<Editor>`.** Switching notes forces React to completely unmount and remount the editor — this way local state starts clean on every switch, without re-syncing mid-typing every time the autosave itself writes the same note. It's the official React pattern to "reset state by identity", instead of a `useEffect` with arbitrary dependencies.
+- **`useDebouncedCallback` flushes on unmount, not just `clearTimeout`.** The first version only canceled the pending timer on unmount — switching notes (or clicking a wikilink) less than 600ms after typing silently erased the last edit. Fixing just this, however, created a worse problem: the reducer automatically selected any note that was saved, so a late-arriving autosave *after* the user had already switched notes pulled the selection back — and if the note had been deleted in the meantime, it sprang back into existence. The final fix has three parts: `UPSERT_NOTE` got a `select` flag that defaults to `false` (only `createNote` explicitly requests selection); the hook now exposes `cancel()`, called before deletion; and unmount flushes the pending value instead of discarding it. All three ends have tests (`useDebouncedCallback.test.tsx`, with fake timers, and the new cases in `notesReducer.test.ts`).
+- **Hand-rendered Markdown, escaped before transforming.** Text is sanitized (`<`, `>`, `&`...) before any markdown rule runs, so there is no leftover user HTML for `dangerouslySetInnerHTML` to execute — the order of operations is what guarantees safety, not a cleanup crew on top.
+- **No stop words list in search.** Under TF-IDF, a term that appears in almost every document already drops to a weight (IDF) close to zero — maintaining it by hand would duplicate what the math already does, risking cutting out relevant short words.
+
+## Available scripts
+
+| Script             | Description                                  |
+| ------------------ | --------------------------------------------- |
+| `npm run dev`       | Development server (Vite)                     |
+| `npm run build`     | Type-check (`tsc -b`) + production build      |
+| `npm run preview`   | Serves production build locally               |
+| `npm run lint`      | Lint (`oxlint`)                               |
+| `npm run test`      | Tests in watch mode (Vitest)                  |
+| `npm run test:run`  | Single run tests                              |
+
+A CI workflow (`.github/workflows/ci.yml`) runs lint, tests, and build on every push/PR.
+
+## Keyboard shortcuts
+
+`Ctrl/Cmd+K` command palette · `Ctrl/Cmd+N` new note · `Ctrl/Cmd+G` open graph · `Ctrl/Cmd+Shift+L` toggle theme · `Esc` close panel
+
+## Next steps
+
+Things that were deliberately left out of scope, but would be the natural continuation:
+
+- React component tests (`@testing-library/react` is already in the project; needs `fake-indexeddb` to render screens going through `NotesContext`)
+- Barnes-Hut layout in force simulation for graphs with thousands of notes
+- Synchronization with a backend (the `NoteRepository` interface was already designed with this in mind)
+- Version history per note / undo-redo in editor
+
+## License
+
+[MIT](LICENSE) — use however you want, even as a base for your own project.
+
+---
+
+<sub>Built with React + TypeScript + Vite. No production dependencies other than React and icons (`lucide-react`) — search, graph, and markdown rendering are custom code. `@testing-library/react` and `jsdom` are only dev dependencies, for the autosave hook test.</sub>
+
+---
+
 # 🌌 Nébula — notas conectadas
 
 Editor de notas em Markdown com **busca full-text**, **links bidirecionais** e um **grafo de conexões** animado — com o motor de busca e a simulação física do grafo escritos do zero, sem bibliotecas prontas.
