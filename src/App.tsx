@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { NotesProvider, useNotes } from './state/NotesContext';
+import { NotesProvider } from './state/NotesContext';
+import { useNotes } from './state/useNotes';
 import { useTheme } from './hooks/useTheme';
 import { useKeyboardShortcut } from './hooks/useKeyboardShortcut';
 import { useDismissableOverlay } from './hooks/useDismissableOverlay';
