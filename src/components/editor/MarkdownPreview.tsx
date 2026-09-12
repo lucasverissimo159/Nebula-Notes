@@ -1,5 +1,5 @@
 import { useMemo, type MouseEvent } from 'react';
-import { useNotes } from '../../state/NotesContext';
+import { useNotes } from '../../state/useNotes';
 import { renderMarkdown } from '../../utils/markdown';
 
 interface MarkdownPreviewProps {
