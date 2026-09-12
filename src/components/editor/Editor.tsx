@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { useNotes } from '../../state/NotesContext';
+import { useNotes } from '../../state/useNotes';
 import { useDebouncedCallback } from '../../hooks/useDebouncedCallback';
 import { MarkdownPreview } from './MarkdownPreview';
 import { SaveStatus, type SaveState } from './SaveStatus';
