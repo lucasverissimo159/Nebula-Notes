@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { X } from 'lucide-react';
-import { useNotes } from '../../state/NotesContext';
+import { useNotes } from '../../state/useNotes';
 import { buildNoteGraph } from '../../core/links/graphBuilder';
 import { ForceSimulation } from '../../core/graph/ForceSimulation';
 import { useContainerSize } from '../../hooks/useContainerSize';
