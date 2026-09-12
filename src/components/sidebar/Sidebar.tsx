@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
-import { useNotes } from '../../state/NotesContext';
+import { useNotes } from '../../state/useNotes';
 import { NoteListItem } from './NoteListItem';
 import { TagFilter } from './TagFilter';
 
