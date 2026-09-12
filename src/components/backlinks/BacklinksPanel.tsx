@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link2 } from 'lucide-react';
-import { useNotes } from '../../state/NotesContext';
+import { useNotes } from '../../state/useNotes';
 import { findBacklinks } from '../../core/links/graphBuilder';
 
 interface BacklinksPanelProps {
