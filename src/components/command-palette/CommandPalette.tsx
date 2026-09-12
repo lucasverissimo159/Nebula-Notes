@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Download, FileText, Moon, Plus, Sun, Upload, Waypoints } from 'lucide-react';
-import { useNotes } from '../../state/NotesContext';
+import { useNotes } from '../../state/useNotes';
 import { useDismissableOverlay } from '../../hooks/useDismissableOverlay';
 import type { ThemeMode } from '../../types';
 
